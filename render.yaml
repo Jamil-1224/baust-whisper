@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: baust-whisper-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SESSION_TTL_SECONDS
+        value: "43200"
+      - key: REPORT_TTL_SECONDS
+        value: "2592000"
+      - key: MAX_MESSAGE_LENGTH
+        value: "1000"
+      - key: MESSAGE_RATE_LIMIT
+        value: "5"
+      - key: MESSAGE_RATE_WINDOW_SECONDS
+        value: "10"

@@ -1,0 +1,4 @@
+import Link from "next/link";
+export default function About() {
+  return <main><nav className="nav wrap"><Link className="brand" href="/">✦ BAUST Whisper</Link><Link href="/chat">Random chat →</Link></nav><section className="text-page"><div className="eyebrow">ABOUT THE PROJECT</div><h1>A little less pressure.<br/><em>A little more connection.</em></h1><p>BAUST Whisper is an independent, anonymous text-chat project designed with the BAUST community in mind. It lets visitors meet another waiting visitor for a one-to-one conversation without creating an account.</p><h2>What it is — and isn’t</h2><ul><li>It is an account-free random text chat.</li><li>It does not verify BAUST student status.</li><li>It is not an official BAUST university service unless formally authorised.</li><li>It does not provide permanent chat history.</li></ul><Link className="button button-primary" href="/chat">Start a conversation →</Link></section></main>;
+}
