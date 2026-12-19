@@ -6,7 +6,7 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /health
-    plan: starter
+    plan: free
     envVars:
       - key: NODE_ENV
         value: production
