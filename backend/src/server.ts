@@ -197,10 +197,12 @@ async function closeRoom(roomId: string, leavingSid?: string, reason = "This con
     if (socketId) {
       const peer = io.sockets.sockets.get(socketId) as SessionSocket | undefined;
       if (peer) {
+        if (sid !== leavingSid) peer.emit("chat:ended", { reason, partnerLeft: true });
         peer.leave(roomId);
         peer.data.roomId = undefined;
+      } else if (sid !== leavingSid) {
+        io.to(socketId).emit("chat:ended", { reason, partnerLeft: true });
       }
-      if (sid !== leavingSid) io.to(socketId).emit("chat:ended", { reason });
     }
   }
 }

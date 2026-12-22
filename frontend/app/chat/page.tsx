@@ -22,6 +22,7 @@ export default function ChatPage() {
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [notice, setNotice] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [partnerLeft, setPartnerLeft] = useState(false);
   const [onlineCount, setOnlineCount] = useState<number | null>(null);
   const [statsUnavailable, setStatsUnavailable] = useState(false);
   const socketRef = useRef<Socket | null>(null);
@@ -52,9 +53,9 @@ export default function ChatPage() {
         socket.on("connect", () => { setStatus("starting"); setNotice("Preparing your chat connection…"); });
         socket.on("session:ready", () => { setStatus("idle"); setNotice("You’re connected. Start when you’re ready."); });
         socket.on("connect_error", () => { setStatus("error"); setNotice("Connection failed. Please refresh and try again."); });
-        socket.on("match:searching", () => { setStatus("searching"); setNotice("Looking for someone to chat with…"); setMessages([]); setRoomId(""); setPartnerTyping(false); });
+        socket.on("match:searching", () => { setStatus("searching"); setNotice("Looking for someone to chat with…"); setMessages([]); setRoomId(""); setPartnerTyping(false); setPartnerLeft(false); });
         socket.on("match:found", (data: { roomId: string; nickname: string; partnerNickname: string }) => {
-          setRoomId(data.roomId); setNickname(data.nickname); setStatus("connected"); setMessages([]); setPartnerTyping(false);
+          setRoomId(data.roomId); setNickname(data.nickname); setStatus("connected"); setMessages([]); setPartnerTyping(false); setPartnerLeft(false);
           setNotice("");
         });
         socket.on("chat:message", (data: { id: string; text: string; nickname: string; createdAt: string }) => {
@@ -64,8 +65,8 @@ export default function ChatPage() {
           setMessages((old) => [...old, { id: data.id, text: data.text, from: "me", time: new Date(data.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
         });
         socket.on("chat:typing", (data: { typing: boolean }) => setPartnerTyping(data.typing));
-        socket.on("chat:ended", (data: { reason?: string }) => {
-          setStatus("ended"); setPartnerTyping(false); setRoomId(""); setNotice(data.reason || "This conversation has ended.");
+        socket.on("chat:ended", (data: { reason?: string; partnerLeft?: boolean }) => {
+          setStatus("ended"); setPartnerTyping(false); setRoomId(""); setPartnerLeft(data.partnerLeft === true); setNotice(data.reason || "This conversation has ended.");
         });
         socket.on("match:error", (data: { message: string }) => { setStatus("idle"); setNotice(data.message); });
         socket.on("chat:error", (data: { message: string }) => setNotice(data.message));
@@ -112,16 +113,16 @@ export default function ChatPage() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, partnerTyping]);
 
   function findMatch() {
-    setMessages([]); setNotice("Looking for someone to chat with…"); setStatus("searching");
+    setMessages([]); setNotice("Looking for someone to chat with…"); setStatus("searching"); setPartnerLeft(false);
     socketRef.current?.emit("match:find");
   }
   function nextMatch() {
-    setMessages([]); setRoomId(""); setPartnerTyping(false); setStatus("searching");
+    setMessages([]); setRoomId(""); setPartnerTyping(false); setStatus("searching"); setPartnerLeft(false);
     socketRef.current?.emit("match:next");
   }
   function endChat() {
     socketRef.current?.emit("chat:end");
-    setStatus("ended"); setRoomId(""); setPartnerTyping(false); setNotice("Conversation ended. You can start another chat whenever you like.");
+    setStatus("ended"); setRoomId(""); setPartnerTyping(false); setPartnerLeft(false); setNotice("Conversation ended. You can start another chat whenever you like.");
   }
   function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -175,8 +176,8 @@ export default function ChatPage() {
           {status !== "connected" ? (
             <div className="chat-empty">
               <div className="empty-orb">{status === "searching" ? <span className="loader" /> : "✧"}</div>
-              <h2>{status === "searching" ? "Finding someone for you…" : status === "error" ? "Connection unavailable" : status === "ended" ? "This conversation has ended." : "A new conversation starts here."}</h2>
-              <p>{notice || "When you’re ready, find a random person who is also waiting to chat."}</p>
+              <h2>{status === "searching" ? "Finding someone for you…" : status === "error" ? "Connection unavailable" : partnerLeft ? "Your chat partner left." : status === "ended" ? "This conversation has ended." : "A new conversation starts here."}</h2>
+              <p>{partnerLeft ? "The other person left the chat. Find another stranger to continue chatting." : notice || "When you’re ready, find a random person who is also waiting to chat."}</p>
               {status === "searching" ? <button className="button button-quiet" onClick={endChat}>Cancel search</button> : <button className="button button-primary" onClick={findMatch} disabled={status === "starting" || status === "error"}>{status === "ended" ? "Find another stranger" : "Start random chat"} <span>→</span></button>}
             </div>
           ) : (
