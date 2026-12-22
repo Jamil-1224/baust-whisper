@@ -22,6 +22,8 @@ export default function ChatPage() {
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [notice, setNotice] = useState("");
   const [roomId, setRoomId] = useState("");
+  const [onlineCount, setOnlineCount] = useState<number | null>(null);
+  const [statsUnavailable, setStatsUnavailable] = useState(false);
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,6 +77,36 @@ export default function ChatPage() {
     }
     connect();
     return () => { active = false; socketRef.current?.disconnect(); socketRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+    async function refreshOnlineCount() {
+      try {
+        const response = await fetch(`${api}/stats`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Online count is unavailable.");
+        const stats: { online?: unknown } = await response.json();
+        if (typeof stats.online !== "number") throw new Error("Online count is unavailable.");
+        if (active) {
+          setOnlineCount(stats.online);
+          setStatsUnavailable(false);
+        }
+      } catch {
+        if (active) {
+          setOnlineCount(null);
+          setStatsUnavailable(true);
+        }
+      }
+    }
+
+    void refreshOnlineCount();
+    const timer = setInterval(() => { void refreshOnlineCount(); }, 10_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, partnerTyping]);
@@ -132,15 +164,20 @@ export default function ChatPage() {
       <section className="chat-shell">
         <header className="chat-header">
           <div><div className="chat-kicker">ANONYMOUS CHAT</div><h1>Random conversation</h1><p>Be kind. Be curious. Stay anonymous.</p></div>
-          <span className={`status-pill ${status}`}>{status === "connected" ? "● Connected" : status === "searching" ? "◌ Searching" : status === "error" ? "Connection issue" : "○ Not chatting"}</span>
+          <div className="chat-header-status">
+            <span className="online-count chat-online-count" aria-live="polite">
+              {onlineCount === null ? (statsUnavailable ? "Online count unavailable" : "Checking online count…") : `${onlineCount} ${onlineCount === 1 ? "person" : "people"} online now`}
+            </span>
+            <span className={`status-pill ${status}`}>{status === "connected" ? "● Connected" : status === "searching" ? "◌ Searching" : status === "error" ? "Connection issue" : "○ Not chatting"}</span>
+          </div>
         </header>
         <div className="chat-body">
           {status !== "connected" ? (
             <div className="chat-empty">
               <div className="empty-orb">{status === "searching" ? <span className="loader" /> : "✧"}</div>
-              <h2>{status === "searching" ? "Finding someone for you…" : status === "error" ? "Connection unavailable" : "A new conversation starts here."}</h2>
+              <h2>{status === "searching" ? "Finding someone for you…" : status === "error" ? "Connection unavailable" : status === "ended" ? "This conversation has ended." : "A new conversation starts here."}</h2>
               <p>{notice || "When you’re ready, find a random person who is also waiting to chat."}</p>
-              {status === "searching" ? <button className="button button-quiet" onClick={endChat}>Cancel search</button> : <button className="button button-primary" onClick={findMatch} disabled={status === "starting" || status === "error"}>Start random chat <span>→</span></button>}
+              {status === "searching" ? <button className="button button-quiet" onClick={endChat}>Cancel search</button> : <button className="button button-primary" onClick={findMatch} disabled={status === "starting" || status === "error"}>{status === "ended" ? "Find another stranger" : "Start random chat"} <span>→</span></button>}
             </div>
           ) : (
             <>
