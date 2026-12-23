@@ -208,6 +208,9 @@ io.use(async (socket, next) => {
 
 const pairScript = `
 local candidates = redis.call('ZRANGE', KEYS[1], 0, 20)
+ local waitingCount = redis.call('ZCARD', KEYS[1])
+ local onlineCount = redis.call('ZCARD', KEYS[3])
+ local allowRecentPairInLowPopulation = waitingCount <= 2 and onlineCount <= 2
 for _, candidate in ipairs(candidates) do
   if candidate ~= ARGV[1] then
     local candidateKey = 'session:' .. candidate
@@ -219,7 +222,8 @@ for _, candidate in ipairs(candidates) do
     local recentWithCandidate = redis.call('SISMEMBER', 'recent:' .. candidate, ARGV[1])
     if candidateStatus ~= 'waiting' or not candidateSocket then
       redis.call('ZREM', KEYS[1], candidate)
-    elseif blockedByCurrent == 0 and blockedByCandidate == 0 and recentWithCurrent == 0 and recentWithCandidate == 0 then
+    elseif blockedByCurrent == 0 and blockedByCandidate == 0 and
+      (allowRecentPairInLowPopulation or (recentWithCurrent == 0 and recentWithCandidate == 0)) then
       redis.call('ZREM', KEYS[1], ARGV[1], candidate)
       redis.call('HSET', KEYS[2], 'status', 'connected', 'roomId', ARGV[2])
       redis.call('HSET', candidateKey, 'status', 'connected', 'roomId', ARGV[2])
@@ -273,7 +277,17 @@ async function findMatch(socket: SessionSocket) {
     socket.data.roomId = undefined;
   }
   const roomId = crypto.randomUUID();
-  const result = await redis.eval(pairScript, 2, "waiting_queue", sessionKey(sid), sid, roomId, roomKey(roomId), String(Date.now()));
+  const result = await redis.eval(
+    pairScript,
+    3,
+    "waiting_queue",
+    sessionKey(sid),
+    "online_sessions",
+    sid,
+    roomId,
+    roomKey(roomId),
+    String(Date.now())
+  );
   if (Array.isArray(result) && result.length === 2) {
     const partnerSid = String(result[0]);
     const partnerSocketId = String(result[1]);

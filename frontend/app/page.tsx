@@ -51,7 +51,7 @@ export default function Home() {
       <section className="hero wrap">
         <div className="eyebrow">
           <span className="pulse" /> ANONYMOUS TEXT CONVERSATIONS
-          <span className="online-count" aria-live="polite">{online === null ? (statsUnavailable ? "Online count unavailable" : "Checking live count…") : `${online} ${online === 1 ? "person" : "people"} online now`}</span>
+          <span className="online-count" aria-live="polite">{online === null ? (statsUnavailable ? "Online count unavailable" : "Checking live count…") : `${online} ${online === 1 ? "visitor" : "visitors"} connected now (includes you)`}</span>
           <span className="online-count" aria-live="polite">{waiting === null ? (statsUnavailable ? "Availability unavailable" : "Checking availability…") : `${waiting} ${waiting === 1 ? "person" : "people"} ready to chat`}</span>
         </div>
         <h1>Sometimes, talking<br /><em>to a stranger feels easier.</em></h1>

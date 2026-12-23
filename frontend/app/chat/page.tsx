@@ -30,6 +30,7 @@ export default function ChatPage() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
@@ -90,6 +91,7 @@ export default function ChatPage() {
         socket.on("connect_error", () => { setStatus("error"); setNotice("Connection failed. Please refresh and try again."); });
         socket.on("match:searching", () => { setStatus("searching"); setNotice("Looking for someone to chat with…"); setMessages([]); setRoomId(""); setPartnerTyping(false); setPartnerLeft(false); });
         socket.on("match:found", (data: { roomId: string; nickname: string; partnerNickname: string }) => {
+          if (searchTimer.current) clearTimeout(searchTimer.current);
           setRoomId(data.roomId); setNickname(data.nickname); setStatus("connected"); setMessages([]); setPartnerTyping(false); setPartnerLeft(false);
           setNotice("");
         });
@@ -101,6 +103,7 @@ export default function ChatPage() {
         });
         socket.on("chat:typing", (data: { typing: boolean }) => setPartnerTyping(data.typing));
         socket.on("chat:ended", (data: { reason?: string; partnerLeft?: boolean }) => {
+          if (searchTimer.current) clearTimeout(searchTimer.current);
           setStatus("ended"); setPartnerTyping(false); setRoomId(""); setPartnerLeft(data.partnerLeft === true); setNotice(data.reason || "This conversation has ended.");
         });
         socket.on("match:error", (data: { message: string }) => { setStatus("idle"); setNotice(data.message); });
@@ -112,7 +115,13 @@ export default function ChatPage() {
       }
     }
     connect();
-    return () => { active = false; socketRef.current?.disconnect(); socketRef.current = null; };
+    return () => {
+      active = false;
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+      if (connectionTimer.current) clearTimeout(connectionTimer.current);
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -155,6 +164,12 @@ export default function ChatPage() {
       return;
     }
     setMessages([]); setNotice("Looking for someone to chat with…"); setStatus("searching"); setPartnerLeft(false);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      socketRef.current?.emit("match:cancel");
+      setStatus("idle");
+      setNotice("No visitor joined within 45 seconds. Search cancelled. You can retry.");
+    }, 45000);
     socketRef.current?.emit("match:find");
   }
   async function acceptSafetyGate() {
@@ -192,6 +207,12 @@ export default function ChatPage() {
   }
   function nextMatch() {
     setMessages([]); setRoomId(""); setPartnerTyping(false); setStatus("searching"); setPartnerLeft(false);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      socketRef.current?.emit("match:cancel");
+      setStatus("idle");
+      setNotice("No new visitor was available. Search cancelled. You can retry.");
+    }, 45000);
     socketRef.current?.emit("match:next");
   }
   function endChat() {
@@ -237,6 +258,7 @@ export default function ChatPage() {
     });
   }
   function cancelSearch() {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
     socketRef.current?.emit("match:cancel");
     setStatus("idle");
     setNotice("Search cancelled. You can start again whenever you are ready.");
@@ -285,7 +307,7 @@ export default function ChatPage() {
           <div><div className="chat-kicker">ANONYMOUS CHAT</div><h1>Random conversation</h1><p>Be kind. Be curious. Stay anonymous.</p></div>
           <div className="chat-header-status">
             <span className="online-count chat-online-count" aria-live="polite">
-              {onlineCount === null ? (statsUnavailable ? "Online count unavailable" : "Checking online count…") : `${onlineCount} ${onlineCount === 1 ? "person" : "people"} online now`}
+              {onlineCount === null ? (statsUnavailable ? "Online count unavailable" : "Checking online count…") : `${onlineCount} ${onlineCount === 1 ? "visitor" : "visitors"} connected now`}
             </span>
             <span className={`status-pill ${status}`}>{status === "connected" ? "● Connected" : status === "searching" ? "◌ Searching" : status === "error" ? "Connection issue" : "○ Not chatting"}</span>
           </div>
