@@ -26,3 +26,17 @@ services:
         value: "5"
       - key: MESSAGE_RATE_WINDOW_SECONDS
         value: "10"
+      - key: MINIMUM_AGE
+        value: "18"
+      - key: COMMUNITY_RULES_VERSION
+        value: "2026-12-23"
+      - key: QUEUE_RATE_LIMIT
+        value: "8"
+      - key: QUEUE_RATE_WINDOW_SECONDS
+        value: "60"
+      - key: REPORT_RATE_LIMIT
+        value: "5"
+      - key: REPORT_RATE_WINDOW_SECONDS
+        value: "600"
+      - key: RECENT_MATCH_TTL_SECONDS
+        value: "300"

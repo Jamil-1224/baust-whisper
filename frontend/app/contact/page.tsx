@@ -1,0 +1,5 @@
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Contact and Abuse Report — BAUST Whisper", description: "How to report abuse or add an operator contact route." };
+export default function Contact() {
+  return <main><nav className="nav wrap"><a className="brand" href="/">✦ BAUST Whisper</a><a href="/chat">Random chat →</a></nav><section className="text-page"><div className="eyebrow">CONTACT</div><h1>Contact & <em>abuse report</em></h1><p>Use the Report control during a conversation to submit a category and optional details. Reports do not include chat-message history.</p><h2>Operator contact</h2><p><strong>Manual decision required:</strong> no real operator email or public contact channel has been configured. Do not use or publish a placeholder as a real contact method.</p><h2>Reporting emergencies</h2><p>BAUST Whisper does not provide emergency services. If anyone is in immediate danger, contact an appropriate local emergency or campus service.</p></section></main>;
+}

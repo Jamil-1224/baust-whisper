@@ -6,6 +6,7 @@ import { io, Socket } from "socket.io-client";
 
 type ChatMessage = { id: string; text: string; from: "me" | "stranger"; time: string };
 type Status = "starting" | "idle" | "searching" | "connected" | "ended" | "error";
+const RULES_VERSION = "2026-12-23";
 
 const starters = [
   "Hey! How’s your day going?",
@@ -28,6 +29,15 @@ export default function ChatPage() {
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
+  const [gateError, setGateError] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportCategory, setReportCategory] = useState("harassment");
+  const [reportDetail, setReportDetail] = useState("");
+  const [reportResult, setReportResult] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -38,7 +48,22 @@ export default function ChatPage() {
       try {
         let token = sessionStorage.getItem("bw_session");
         if (!token) {
-          const response = await fetch(`${api}/api/session`, { method: "POST" });
+          const gate = JSON.parse(sessionStorage.getItem("bw_safety") || "null");
+          if (!gate || gate.rulesVersion !== RULES_VERSION || gate.minimumAgeConfirmed !== true || gate.rulesAccepted !== true) {
+            setGateOpen(true);
+            setStatus("idle");
+            setNotice("Review the age requirement and community rules before joining.");
+            return;
+          }
+          const response = await fetch(`${api}/api/session`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              minimumAgeConfirmed: true,
+              rulesAccepted: true,
+              rulesVersion: RULES_VERSION
+            })
+          });
           if (!response.ok) throw new Error("Could not create an anonymous session.");
           const data: { token?: unknown } = await response.json();
           if (typeof data.token !== "string" || !data.token) throw new Error("Could not create an anonymous session.");
@@ -49,9 +74,19 @@ export default function ChatPage() {
 
         const socket = io(socketUrl, { auth: { token }, transports: ["websocket", "polling"] });
         socketRef.current = socket;
+        connectionTimer.current = setTimeout(() => {
+          if (!socket.connected) {
+            setStatus("error");
+            setNotice("The chat connection timed out. Retry when you are ready.");
+            socket.disconnect();
+          }
+        }, 15000);
 
         socket.on("connect", () => { setStatus("starting"); setNotice("Preparing your chat connection…"); });
-        socket.on("session:ready", () => { setStatus("idle"); setNotice("You’re connected. Start when you’re ready."); });
+        socket.on("session:ready", () => {
+          if (connectionTimer.current) clearTimeout(connectionTimer.current);
+          setStatus("idle"); setNotice("You’re connected. Start when you’re ready.");
+        });
         socket.on("connect_error", () => { setStatus("error"); setNotice("Connection failed. Please refresh and try again."); });
         socket.on("match:searching", () => { setStatus("searching"); setNotice("Looking for someone to chat with…"); setMessages([]); setRoomId(""); setPartnerTyping(false); setPartnerLeft(false); });
         socket.on("match:found", (data: { roomId: string; nickname: string; partnerNickname: string }) => {
@@ -113,8 +148,47 @@ export default function ChatPage() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, partnerTyping]);
 
   function findMatch() {
+    const savedGate = JSON.parse(sessionStorage.getItem("bw_safety") || "null");
+    if (!savedGate || savedGate.rulesVersion !== RULES_VERSION) {
+      setGateOpen(true);
+      setGateError("");
+      return;
+    }
     setMessages([]); setNotice("Looking for someone to chat with…"); setStatus("searching"); setPartnerLeft(false);
     socketRef.current?.emit("match:find");
+  }
+  async function acceptSafetyGate() {
+    if (!ageConfirmed || !rulesAccepted) {
+      setGateError("Confirm that you meet the age requirement and accept the community rules.");
+      return;
+    }
+    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    try {
+      const response = await fetch(`${api}/api/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          minimumAgeConfirmed: true,
+          rulesAccepted: true,
+          rulesVersion: RULES_VERSION
+        })
+      });
+      const data: { token?: unknown } = await response.json();
+      if (!response.ok || typeof data.token !== "string") throw new Error("The safety confirmations could not be saved.");
+      sessionStorage.setItem("bw_safety", JSON.stringify({
+        minimumAgeConfirmed: true,
+        rulesAccepted: true,
+        rulesVersion: RULES_VERSION
+      }));
+      sessionStorage.setItem("bw_session", data.token);
+      setGateOpen(false);
+      window.location.reload();
+    } catch (error) {
+      setGateError(error instanceof Error ? error.message : "Could not continue.");
+    }
+  }
+  function retryConnection() {
+    window.location.reload();
   }
   function nextMatch() {
     setMessages([]); setRoomId(""); setPartnerTyping(false); setStatus("searching"); setPartnerLeft(false);
@@ -151,17 +225,61 @@ export default function ChatPage() {
     });
   }
   async function report() {
-    const reason = window.prompt("Why are you reporting this conversation? (e.g. harassment, spam, threats)");
-    if (!reason?.trim()) return;
-    socketRef.current?.emit("report:create", { reason: reason.trim().slice(0, 300) }, (result: { ok: boolean; message?: string }) => {
-      setNotice(result?.ok ? "Report submitted. Thank you for helping keep the community safer." : (result?.message || "Could not submit report."));
+    setReportCategory("harassment");
+    setReportDetail("");
+    setReportResult("");
+    setReportOpen(true);
+  }
+  function submitReport() {
+    socketRef.current?.emit("report:create", { category: reportCategory, reason: reportDetail.trim().slice(0, 300) }, (result: { ok: boolean; message?: string }) => {
+      setReportResult(result?.ok ? "Report submitted. Thank you for helping keep the community safer." : (result?.message || "Could not submit report."));
+      if (result?.ok) setReportDetail("");
     });
+  }
+  function cancelSearch() {
+    socketRef.current?.emit("match:cancel");
+    setStatus("idle");
+    setNotice("Search cancelled. You can start again whenever you are ready.");
   }
 
   const canStart = status === "idle" || status === "ended";
   return (
     <main className="chat-page">
       <nav className="nav wrap"><Link className="brand" href="/"><span className="brand-mark">✦</span> BAUST Whisper</Link><div className="nav-links"><Link href="/">Home</Link><Link href="/safety">Safety</Link></div></nav>
+      {gateOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="safety-gate-title">
+            <h2 id="safety-gate-title">Before you enter</h2>
+            <p>BAUST Whisper is an independent project. It does not verify BAUST student status, and anyone with the link may join.</p>
+            <label className="gate-check"><input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} /> I confirm I meet the minimum age of 18+.</label>
+            <label className="gate-check"><input type="checkbox" checked={rulesAccepted} onChange={(e) => setRulesAccepted(e.target.checked)} /> I accept the community rules: no sexual content or solicitation, harassment, threats, hate, repeated unwanted contact, personal or private information requests, spam, scams, impersonation, or suspicious links.</label>
+            <p className="gate-policy">Minimum age and this rules version require owner confirmation. <Link href="/rules">Read Community Rules</Link> · <Link href="/privacy">Privacy Policy</Link></p>
+            {gateError && <p className="modal-error" role="alert">{gateError}</p>}
+            <div className="modal-actions"><button className="button button-quiet" onClick={() => setGateOpen(false)}>Go back</button><button className="button button-primary" onClick={acceptSafetyGate}>Accept and continue</button></div>
+          </section>
+        </div>
+      )}
+      {reportOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
+            <h2 id="report-title">Report this visitor</h2>
+            <label htmlFor="report-category">Category</label>
+            <select id="report-category" value={reportCategory} onChange={(e) => setReportCategory(e.target.value)}>
+              <option value="sexual_content">Sexual content or solicitation</option>
+              <option value="harassment">Harassment or repeated unwanted contact</option>
+              <option value="personal_data">Personal-data request</option>
+              <option value="spam_scam">Spam or scam</option>
+              <option value="impersonation">Impersonation</option>
+              <option value="threat">Threat</option>
+              <option value="other">Other</option>
+            </select>
+            <label htmlFor="report-detail">Optional details</label>
+            <textarea id="report-detail" maxLength={300} value={reportDetail} onChange={(e) => setReportDetail(e.target.value)} />
+            {reportResult && <p className="modal-error" role="status">{reportResult}</p>}
+            <div className="modal-actions"><button className="button button-quiet" onClick={() => setReportOpen(false)}>Close</button><button className="button button-primary" onClick={submitReport}>Submit report</button></div>
+          </section>
+        </div>
+      )}
       <section className="chat-shell">
         <header className="chat-header">
           <div><div className="chat-kicker">ANONYMOUS CHAT</div><h1>Random conversation</h1><p>Be kind. Be curious. Stay anonymous.</p></div>
@@ -178,7 +296,7 @@ export default function ChatPage() {
               <div className="empty-orb">{status === "searching" ? <span className="loader" /> : "✧"}</div>
               <h2>{status === "searching" ? "Finding someone for you…" : status === "error" ? "Connection unavailable" : partnerLeft ? "Your chat partner left." : status === "ended" ? "This conversation has ended." : "A new conversation starts here."}</h2>
               <p>{partnerLeft ? "The other person left the chat. Find another stranger to continue chatting." : notice || "When you’re ready, find a random person who is also waiting to chat."}</p>
-              {status === "searching" ? <button className="button button-quiet" onClick={endChat}>Cancel search</button> : <button className="button button-primary" onClick={findMatch} disabled={status === "starting" || status === "error"}>{status === "ended" ? "Find another stranger" : "Start random chat"} <span>→</span></button>}
+              {status === "searching" ? <button className="button button-quiet" onClick={cancelSearch}>Cancel search</button> : status === "error" ? <button className="button button-primary" onClick={retryConnection}>Retry connection</button> : <button className="button button-primary" onClick={findMatch} disabled={status === "starting"}>{status === "ended" ? "Find another stranger" : "Start random chat"} <span>→</span></button>}
             </div>
           ) : (
             <>

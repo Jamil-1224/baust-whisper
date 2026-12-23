@@ -58,7 +58,7 @@ export default function Home() {
         <p className="hero-copy">A simple space to meet someone new, share a thought, or just have a conversation — without creating an account.</p>
         <div className="hero-actions">
           <Link className="button button-primary" href="/chat">Start a conversation <span>→</span></Link>
-          <Link className="button button-quiet" href="/about">How it works</Link>
+          <Link className="button button-quiet" href="#how-it-works">How it works</Link>
         </div>
         <div className="hero-note">No registration · Text only · Leave whenever you want</div>
         <div className="hero-art" aria-hidden="true">
@@ -70,14 +70,14 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="wrap info-grid">
+      <section className="wrap info-grid" id="how-it-works">
         <article className="info-card"><div className="info-icon">☾</div><h2>Start without pressure</h2><p>No profile or introduction needed. Join the queue and let a conversation happen naturally.</p></article>
         <article className="info-card"><div className="info-icon">↗</div><h2>Meet someone new</h2><p>Random matching connects you with another visitor who is also waiting to chat.</p></article>
         <article className="info-card"><div className="info-icon">♡</div><h2>You’re in control</h2><p>Skip or end a conversation at any time. Report behaviour that makes you uncomfortable.</p></article>
       </section>
 
       <section className="notice wrap"><strong>A note about the community</strong><p>BAUST Whisper is designed with the BAUST community in mind, but it does not verify student status. Anyone with the website link may be able to join.</p></section>
-      <footer className="footer wrap"><span>© {new Date().getFullYear()} BAUST Whisper · Independent student project</span><div><Link href="/safety">Safety & privacy</Link><Link href="/about">About</Link></div></footer>
+      <footer className="footer wrap"><span>© {new Date().getFullYear()} BAUST Whisper · Independent student project</span><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/rules">Rules</Link><Link href="/safety">Safety</Link><Link href="/contact">Contact</Link><Link href="/about">About</Link></div></footer>
     </main>
   );
 }

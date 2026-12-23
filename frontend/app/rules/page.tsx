@@ -1,0 +1,6 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+export const metadata: Metadata = { title: "Community Rules — BAUST Whisper", description: "Community rules and safety expectations for BAUST Whisper." };
+export default function Rules() {
+  return <main><nav className="nav wrap"><Link className="brand" href="/">✦ BAUST Whisper</Link><Link href="/chat">Random chat →</Link></nav><section className="text-page"><div className="eyebrow">COMMUNITY RULES</div><h1>Rules version <em>2026-12-23</em></h1><ul><li>No sexual content or sexual solicitation.</li><li>No harassment, threats, hate, or repeated unwanted contact.</li><li>Do not ask for or share personal information.</li><li>Do not share student IDs, phone numbers, addresses, passwords, banking details, OTPs, or private photos.</li><li>No spam, scams, advertising, or suspicious links.</li><li>Do not impersonate another person or organisation.</li><li>Leave, block, and report whenever you feel uncomfortable.</li></ul><p>Filtering provides warnings, not perfect detection. The safety gate must be accepted before joining the queue.</p><Link className="button button-primary" href="/chat">Continue to chat</Link></section></main>;
+}
